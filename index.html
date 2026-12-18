@@ -91,7 +91,7 @@
   }
   #rangeControls .arrow{ color:var(--text-dim); font-size:12px; }
   #cityFilterWrap{ display:none; flex-shrink:0; gap:6px; }
-  #cityFilterSelect, #regionFilterSelect{
+  #cityFilterSelect, #regionFilterSelect, #viewSelect{
     background:var(--chip-bg); border:1px solid var(--glass-border);
     border-radius:6px; padding:5px 7px; color:var(--text); font-family:var(--sans);
     font-size:11.5px; max-width:160px;
@@ -306,9 +306,9 @@
     padding:0 6px; pointer-events:none;
   }
   .event-label span{
-    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
     overflow:hidden; word-break:break-word;
-    font-size:11px; color:#0b0c0f; font-weight:600; line-height:1.28;
+    font-size:13.5px; color:#0b0c0f; font-weight:600; line-height:1.28;
   }
   .vertical .event-label{
     writing-mode: vertical-rl;
@@ -367,15 +367,49 @@
   .cal-event.timed:hover{ box-shadow:0 4px 10px rgba(0,0,0,0.35); }
   .cal-event.timed .cal-event-label{ padding-bottom:4px; color:var(--text); }
   .cal-event .time-strip{ position:absolute; bottom:0; height:4px; min-width:3px; border-radius:2px; }
-  .week-chip .week-chip-time{ display:block; font-family:var(--mono); font-size:9.5px; font-weight:700; opacity:0.8; letter-spacing:.02em; }
+  .week-chip .week-chip-time{ display:block; font-family:var(--mono); font-size:10.5px; font-weight:700; opacity:0.8; letter-spacing:.02em; }
   .cal-event-label{
     position:absolute; inset:0; display:flex; align-items:center;
-    padding:0 6px; font-size:10.5px; font-weight:600;
+    padding:0 6px; font-size:12.5px; font-weight:600;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
 
   /* ---- week view: one week, 7 day cells, titles wrap instead of truncating ---- */
-  #timeline.week{ display:flex; flex-direction:column; height:100%; }
+  #timeline.week, #timeline.month, #timeline.year{ display:flex; flex-direction:column; height:100%; }
+  /* ---- vue mois ---- */
+  .month-dow{ flex-shrink:0; display:grid; grid-template-columns:repeat(7,1fr); border-bottom:1px solid var(--grid-strong); }
+  .month-dow div{ padding:5px 8px; font-family:var(--mono); font-size:11px; font-weight:700; color:var(--text-mid); }
+  .month-grid{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(7,1fr); }
+  .month-cell{ min-width:0; min-height:0; overflow:hidden; border-left:1px solid var(--lane-line); border-top:1px solid var(--lane-line); box-sizing:border-box; display:flex; flex-direction:column; }
+  .month-cell:nth-child(7n+1){ border-left:none; }
+  .month-cell.weekend{ background:var(--weekend-tint); }
+  .month-cell.other{ opacity:0.45; }
+  .month-cell.today{ box-shadow:inset 0 0 0 1.5px var(--text-mid); }
+  .month-daynum{ flex-shrink:0; padding:3px 6px 1px; text-align:right; font-family:var(--mono); font-size:11px; font-weight:700; color:var(--text-mid); }
+  .month-list{ flex:1 1 auto; min-height:0; overflow:hidden; padding:0 3px 3px; display:flex; flex-direction:column; gap:2px; }
+  .month-chip{ flex-shrink:0; border-radius:4px; padding:1px 5px; font-size:12.5px; font-weight:600; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2); }
+  .month-chip:hover{ filter:brightness(1.08); }
+  .month-chip .mt{ font-family:var(--mono); font-size:10.5px; opacity:0.8; margin-right:4px; }
+  .month-list-v{ flex:1 1 auto; overflow-y:auto; }
+  .month-dayrow{ display:flex; gap:10px; align-items:flex-start; padding:6px 10px; border-top:1px solid var(--lane-line); }
+  .month-dayrow.empty{ padding:3px 10px; opacity:0.55; }
+  .month-dayrow.weekend{ background:var(--weekend-tint); }
+  .month-dayrow.today{ box-shadow:inset 0 0 0 1.5px var(--text-mid); }
+  .month-dayrow .dl{ flex:0 0 74px; font-family:var(--mono); font-size:11.5px; font-weight:700; color:var(--text-mid); padding-top:5px; }
+  .month-dayrow .chips{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px; }
+  /* ---- vue année ---- */
+  .year-grid{ flex:1 1 auto; min-height:0; display:grid; gap:10px; padding:10px 14px; overflow-y:auto; }
+  .year-grid.horizontal{ grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(3,minmax(0,1fr)); }
+  .year-grid.vertical{ grid-template-columns:repeat(2,1fr); grid-auto-rows:minmax(190px,auto); }
+  .year-month{ display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .year-mtitle{ flex-shrink:0; font-size:13px; font-weight:700; color:var(--text); cursor:pointer; padding:0 2px 3px; text-transform:capitalize; }
+  .year-mtitle:hover{ text-decoration:underline; }
+  .year-days{ flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:auto; grid-auto-rows:1fr; gap:2px; }
+  .year-dow{ font-family:var(--mono); font-size:9.5px; color:var(--text-dim); text-align:center; }
+  .year-day{ position:relative; border-radius:3px; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:11px; color:var(--text-mid); cursor:default; min-height:0; }
+  .year-day.weekend{ background:var(--weekend-tint); }
+  .year-day.has{ color:#0b0c0f; font-weight:700; cursor:pointer; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.25); }
+  .year-day.today{ box-shadow:inset 0 0 0 2px var(--text); }
   .week-nav{
     flex-shrink:0; position:sticky; top:0; z-index:30; height:34px;
     display:flex; align-items:center; justify-content:center; gap:16px;
@@ -414,7 +448,7 @@
   .week-grid.horizontal .week-daycell-list{ flex:1 1 auto; min-height:0; overflow:hidden; }
 
   .week-chip{
-    border-radius:6px; padding:5px 7px; font-size:11.5px; font-weight:600; line-height:1.3;
+    border-radius:6px; padding:5px 7px; font-size:13.5px; font-weight:600; line-height:1.3;
     white-space:normal; word-break:break-word; cursor:pointer;
     box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
     transition:filter .12s ease;
@@ -480,6 +514,13 @@
         <option value="">Toutes les villes</option>
       </select>
     </div>
+    <select id="viewSelect" title="Affichage" style="display:none">
+      <option value="timeline">Chronologie</option>
+      <option value="calendar">Calendrier</option>
+      <option value="week">Semaine</option>
+      <option value="month">Mois</option>
+      <option value="year">Année</option>
+    </select>
     <div id="rangeControls">
       <input type="datetime-local" id="rangeStart" title="Début de la fenêtre affichée">
       <span class="arrow">→</span>
@@ -583,7 +624,11 @@
   var pinnedTooltip = false;
   var zoomLevel = 1;
   var compactNights = false;
-  var viewMode = 'timeline'; // 'timeline' | 'calendar' | 'week'
+  var viewMode = 'timeline'; // 'timeline' | 'calendar' | 'week' | 'month' | 'year'
+  var monthViewStart = null; // 1er du mois affiché (UTC) en vue mois
+  var yearViewYear = null;   // année affichée en vue année
+  var calExtra = null;       // idem pour la vue calendrier
+  var extraRange = null;     // {start,end} : plage ajoutée par « Aujourd'hui » pour pouvoir centrer le jour courant
   var weekViewStart = null; // Monday 00:00 UTC of the week currently shown in week view
   var calendarWeeks = []; // filled by renderCalendarView(): {weekStart, weekEnd, top, height}
   var compactEmptyDays = false;
@@ -1188,7 +1233,7 @@
       var cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate(), 0, 0, 0, 0);
       var stepDays = null, stepMonths = null;
       if(tickMs === 86400000) stepDays = 1;
-      else if(tickMs === 7*86400000) stepDays = 7;
+      else if(tickMs === 7*86400000){ stepDays = 7; cur = mondayOfUTC(cur); } // semaines : repères sur le lundi
       else if(tickMs === 30*86400000) stepMonths = 1;
       else if(tickMs === 90*86400000) stepMonths = 3;
       else if(tickMs === 365*86400000) stepMonths = 12;
@@ -1571,6 +1616,10 @@
       if(e.start.getTime() < minStart) minStart = e.start.getTime();
       if(e.end.getTime() > maxEnd) maxEnd = e.end.getTime();
     });
+    if(extraRange){
+      minStart = Math.min(minStart, extraRange.start);
+      maxEnd = Math.max(maxEnd, extraRange.end);
+    }
     var span = Math.max(maxEnd - minStart, 60000);
     var pad = span * 0.02;
     minStart -= pad; maxEnd += pad; span = maxEnd - minStart;
@@ -1588,6 +1637,8 @@
   function render(){
     if(viewMode === 'calendar') renderCalendarView();
     else if(viewMode === 'week') renderWeekView();
+    else if(viewMode === 'month') renderMonthView();
+    else if(viewMode === 'year') renderYearView();
     else renderTimelineView();
     updateQuickControls();
     if(viewMode === 'timeline') updateEventLabels();
@@ -1599,6 +1650,9 @@
     var has = allEvents.length > 0;
     var tl = has && viewMode === 'timeline';
     document.getElementById('todayBtn').style.display = has ? 'flex' : 'none';
+    var vs = document.getElementById('viewSelect');
+    vs.style.display = has ? '' : 'none';
+    vs.value = viewMode;
     document.getElementById('zoomInBtn').style.display = tl ? 'flex' : 'none';
     document.getElementById('zoomOutBtn').style.display = tl ? 'flex' : 'none';
     document.getElementById('fitViewBtn').style.display = tl ? 'flex' : 'none';
@@ -1616,7 +1670,7 @@
   function updateEventLabels(){
     var vp = document.getElementById('viewport');
     var tl = document.getElementById('timeline');
-    if(!vp || !tl || tl.classList.contains('calendar') || tl.classList.contains('week')) return;
+    if(!vp || !tl || tl.classList.contains('calendar') || tl.classList.contains('week') || tl.classList.contains('month') || tl.classList.contains('year')) return;
     var horizontal = tl.classList.contains('horizontal');
     var vr = vp.getBoundingClientRect();
     var items = [];
@@ -1909,7 +1963,7 @@
 
   var DOW_LABELS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
   var MONTH_LABELS_SHORT = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
-  var CAL_TRACK_H = 22;
+  var CAL_TRACK_H = 27;
   var CAL_HEADER_H = 16;
   var CAL_EMPTY_H = 14;
   var CAL_ROW_PAD = 6;
@@ -1999,6 +2053,10 @@
       if(e.end.getTime() > maxEnd) maxEnd = e.end.getTime();
     });
 
+    if(calExtra){
+      minStart = Math.min(minStart, calExtra.start);
+      maxEnd = Math.max(maxEnd, calExtra.end);
+    }
     var todayMidnight = todayRawMidnight();
     var firstWeekStart = mondayOfUTC(minStart);
     var lastWeekStart = mondayOfUTC(maxEnd);
@@ -2111,6 +2169,266 @@
   // single week at a time, with each day its own cell (events don't span
   // across cells) so titles have room to wrap instead of being truncated
   // to one line.
+
+  var MONTH_LABELS_LONG = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  var DOW_LONG = ['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+
+  function showEmptyAppState(container){
+    document.getElementById('empty').style.display = 'flex';
+    ['resetBtn','icsBtn','compactDaysBtn','compactNightsBtn','viewModeBtn','weekViewBtn','fitViewBtn','zoomInBtn','zoomOutBtn','rangeControls','cityFilterWrap']
+      .forEach(function(id){ document.getElementById(id).style.display = 'none'; });
+  }
+
+  // Enveloppe commune aux vues mois / année : barre de navigation ← titre →
+  function buildPeriodNav(title, prevTitle, nextTitle, onPrev, onNext){
+    var nav = document.createElement('div');
+    nav.className = 'week-nav';
+    var prevBtn = document.createElement('button');
+    prevBtn.title = prevTitle;
+    prevBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>';
+    prevBtn.addEventListener('click', function(ev){ ev.stopPropagation(); onPrev(); });
+    var label = document.createElement('span');
+    label.className = 'week-range';
+    label.style.textTransform = 'capitalize';
+    label.textContent = title;
+    var nextBtn = document.createElement('button');
+    nextBtn.title = nextTitle;
+    nextBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+    nextBtn.addEventListener('click', function(ev){ ev.stopPropagation(); onNext(); });
+    nav.appendChild(prevBtn); nav.appendChild(label); nav.appendChild(nextBtn);
+    return nav;
+  }
+
+  function prepareViewContainer(cls){
+    var container = document.getElementById('timeline');
+    container.innerHTML = '';
+    container.className = cls;
+    container.style.backgroundImage = 'none';
+    container.style.width = '100%';
+    container.style.height = '100%';
+    return container;
+  }
+
+  function enterPeriodView(){
+    document.getElementById('empty').style.display = 'none';
+    ['resetBtn','icsBtn','viewModeBtn','weekViewBtn'].forEach(function(id){ document.getElementById(id).style.display = 'flex'; });
+    ['compactDaysBtn','compactNightsBtn','zoomInBtn','zoomOutBtn','rangeControls'].forEach(function(id){ document.getElementById(id).style.display = 'none'; });
+    document.getElementById('cityFilterWrap').style.display = 'flex';
+    updateViewToggleLabels();
+  }
+
+  function dayEventsOf(visible, dayStart){
+    var dayEnd = dayStart + 86400000;
+    return visible.filter(function(e){
+      return e.start.getTime() < dayEnd && e.end.getTime() > dayStart;
+    }).sort(function(a, b){ return a.start.getTime() - b.start.getTime(); });
+  }
+
+  function eventColor(e){
+    return fileColors[e.fileIndex] || e.forcedColor || categoryColors[e.category] || '#888';
+  }
+
+  function renderMonthView(){
+    var container = prepareViewContainer('month');
+    if(!allEvents.length){ showEmptyAppState(container); return; }
+    enterPeriodView();
+
+    var todayMid = todayRawMidnight();
+    if(monthViewStart == null){
+      var t0 = new Date(todayMid);
+      monthViewStart = Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), 1);
+    }
+    var ms = new Date(monthViewStart);
+    var year = ms.getUTCFullYear(), month = ms.getUTCMonth();
+    var monthEnd = Date.UTC(year, month + 1, 1);
+    var gridStart = mondayOfUTC(monthViewStart);
+    var nWeeks = Math.ceil((monthEnd - gridStart) / (7 * 86400000));
+
+    container.appendChild(buildPeriodNav(
+      MONTH_LABELS_LONG[month] + ' ' + year, 'Mois précédent', 'Mois suivant',
+      function(){ monthViewStart = Date.UTC(year, month - 1, 1); render(); },
+      function(){ monthViewStart = Date.UTC(year, month + 1, 1); render(); }
+    ));
+
+    var visible = visibleEvents();
+    var horizontal = getOrientation() === 'horizontal';
+
+    function chipFor(e, dayStart, withTimeInline){
+      var chip = document.createElement(horizontal ? 'div' : 'div');
+      var color = eventColor(e);
+      chip.style.background = color;
+      chip.style.color = readableTextColor(color);
+      if(horizontal){
+        chip.className = 'month-chip';
+        var s = e.start.getTime(), en = e.end.getTime(), dayEnd = dayStart + 86400000;
+        var tt = (s <= dayStart && en >= dayEnd) ? '' : (s >= dayStart ? hhmm(s) : '→');
+        if(tt){ var tm = document.createElement('span'); tm.className = 'mt'; tm.textContent = tt; chip.appendChild(tm); }
+        chip.appendChild(document.createTextNode(e.name));
+      } else {
+        chip.className = 'week-chip';
+        var tx = chipTimeText(e, dayStart, dayStart + 86400000);
+        if(tx){ var t2 = document.createElement('span'); t2.className = 'week-chip-time'; t2.textContent = tx; chip.appendChild(t2); }
+        chip.appendChild(document.createTextNode(e.name));
+      }
+      attachTooltip(chip, e);
+      return chip;
+    }
+
+    if(horizontal){
+      var dow = document.createElement('div');
+      dow.className = 'month-dow';
+      DOW_LABELS.forEach(function(l){ var d = document.createElement('div'); d.textContent = l; dow.appendChild(d); });
+      container.appendChild(dow);
+
+      var grid = document.createElement('div');
+      grid.className = 'month-grid';
+      grid.style.gridTemplateRows = 'repeat(' + nWeeks + ', minmax(0, 1fr))';
+      container.appendChild(grid);
+
+      for(var i = 0; i < nWeeks * 7; i++){
+        var dayStart = gridStart + i * 86400000;
+        var dObj = new Date(dayStart);
+        var inMonth = dObj.getUTCMonth() === month;
+        var cell = document.createElement('div');
+        cell.className = 'month-cell' + ((i % 7) >= 5 ? ' weekend' : '') + (inMonth ? '' : ' other') + (dayStart === todayMid ? ' today' : '');
+        var num = document.createElement('div');
+        num.className = 'month-daynum';
+        num.textContent = dObj.getUTCDate() === 1 ? dObj.getUTCDate() + ' ' + MONTH_LABELS_SHORT[dObj.getUTCMonth()] : dObj.getUTCDate();
+        cell.appendChild(num);
+        var list = document.createElement('div');
+        list.className = 'month-list';
+        dayEventsOf(visible, dayStart).forEach(function(e){ list.appendChild(chipFor(e, dayStart, true)); });
+        cell.appendChild(list);
+        grid.appendChild(cell);
+      }
+      // "+N" quand la case est trop pleine (jamais de libellé coupé en deux lignes)
+      grid.querySelectorAll('.month-list').forEach(function(listEl){
+        if(listEl.scrollHeight <= listEl.clientHeight + 1) return;
+        var more = document.createElement('div');
+        more.className = 'week-more';
+        listEl.appendChild(more);
+        var hidden = 0;
+        while(listEl.children.length > 1 && listEl.scrollHeight > listEl.clientHeight + 1){
+          listEl.removeChild(listEl.children[listEl.children.length - 2]);
+          hidden++;
+          more.textContent = '+' + hidden;
+        }
+        if(hidden === 0) listEl.removeChild(more);
+      });
+    } else {
+      var list = document.createElement('div');
+      list.className = 'month-list-v';
+      container.appendChild(list);
+      for(var j = 0; j < Math.round((monthEnd - monthViewStart) / 86400000); j++){
+        var ds = monthViewStart + j * 86400000;
+        var evs = dayEventsOf(visible, ds);
+        var dd = new Date(ds);
+        var dowIdx = (dd.getUTCDay() + 6) % 7;
+        var row = document.createElement('div');
+        row.className = 'month-dayrow' + (evs.length ? '' : ' empty') + (dowIdx >= 5 ? ' weekend' : '') + (ds === todayMid ? ' today' : '');
+        var dl = document.createElement('div');
+        dl.className = 'dl';
+        dl.textContent = DOW_LABELS[dowIdx] + ' ' + dd.getUTCDate();
+        row.appendChild(dl);
+        var chips = document.createElement('div');
+        chips.className = 'chips';
+        evs.forEach(function(e){ chips.appendChild(chipFor(e, ds, false)); });
+        row.appendChild(chips);
+        list.appendChild(row);
+      }
+    }
+  }
+
+  function renderYearView(){
+    var container = prepareViewContainer('year');
+    if(!allEvents.length){ showEmptyAppState(container); return; }
+    enterPeriodView();
+
+    var todayMid = todayRawMidnight();
+    if(yearViewYear == null) yearViewYear = new Date(todayMid).getUTCFullYear();
+    var year = yearViewYear;
+
+    container.appendChild(buildPeriodNav(
+      String(year), 'Année précédente', 'Année suivante',
+      function(){ yearViewYear = year - 1; render(); },
+      function(){ yearViewYear = year + 1; render(); }
+    ));
+
+    var visible = visibleEvents();
+    var yStart = Date.UTC(year, 0, 1), yEnd = Date.UTC(year + 1, 0, 1);
+    // jour (index depuis le 1er janvier) -> événements
+    var perDay = {};
+    visible.forEach(function(e){
+      var s = Math.max(e.start.getTime(), yStart), en = Math.min(e.end.getTime(), yEnd);
+      if(en <= s) return;
+      var d0 = Math.floor((s - yStart) / 86400000);
+      var d1 = Math.floor((en - 1 - yStart) / 86400000);
+      for(var d = d0; d <= d1; d++){ (perDay[d] = perDay[d] || []).push(e); }
+    });
+
+    var grid = document.createElement('div');
+    grid.className = 'year-grid ' + getOrientation();
+    container.appendChild(grid);
+
+    for(var m = 0; m < 12; m++){
+      var block = document.createElement('div');
+      block.className = 'year-month';
+      var title = document.createElement('div');
+      title.className = 'year-mtitle';
+      title.textContent = MONTH_LABELS_LONG[m];
+      title.title = 'Ouvrir ' + MONTH_LABELS_LONG[m] + ' ' + year;
+      (function(mm){
+        title.addEventListener('click', function(ev){
+          ev.stopPropagation();
+          monthViewStart = Date.UTC(year, mm, 1);
+          viewMode = 'month';
+          render();
+        });
+      })(m);
+      block.appendChild(title);
+
+      var days = document.createElement('div');
+      days.className = 'year-days';
+      DOW_LABELS.forEach(function(l){ var h = document.createElement('div'); h.className = 'year-dow'; h.textContent = l.charAt(0); days.appendChild(h); });
+      var first = Date.UTC(year, m, 1);
+      var lead = (new Date(first).getUTCDay() + 6) % 7;
+      for(var b = 0; b < lead; b++) days.appendChild(document.createElement('div'));
+      var dim = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+      for(var dn = 1; dn <= dim; dn++){
+        var ds = Date.UTC(year, m, dn);
+        var idx = Math.round((ds - yStart) / 86400000);
+        var evs = perDay[idx] || [];
+        var cell = document.createElement('div');
+        var dowI = (new Date(ds).getUTCDay() + 6) % 7;
+        cell.className = 'year-day' + (dowI >= 5 ? ' weekend' : '') + (evs.length ? ' has' : '') + (ds === todayMid ? ' today' : '');
+        cell.textContent = dn;
+        if(evs.length){
+          var cols = [];
+          evs.forEach(function(e){ var c = eventColor(e); if(cols.indexOf(c) === -1 && cols.length < 3) cols.push(c); });
+          if(cols.length === 1) cell.style.background = cols[0];
+          else {
+            var stops = cols.map(function(c, k){ return c + ' ' + (k / cols.length * 100) + '% ' + ((k + 1) / cols.length * 100) + '%'; });
+            cell.style.background = 'linear-gradient(135deg, ' + stops.join(', ') + ')';
+          }
+          cell.style.color = readableTextColor(cols[0]);
+          cell.title = DOW_LONG[dowI] + ' ' + dn + ' ' + MONTH_LABELS_LONG[m] + ' — ' + evs.length + ' événement' + (evs.length > 1 ? 's' : '') + ' :\n' +
+            evs.slice(0, 8).map(function(e){ return '• ' + e.name; }).join('\n') + (evs.length > 8 ? '\n… +' + (evs.length - 8) : '');
+          (function(dayMs){
+            cell.addEventListener('click', function(ev){
+              ev.stopPropagation();
+              weekViewStart = mondayOfUTC(dayMs);
+              viewMode = 'week';
+              render();
+            });
+          })(ds);
+        }
+        days.appendChild(cell);
+      }
+      block.appendChild(days);
+      grid.appendChild(block);
+    }
+  }
+
   function hhmm(ms){
     var d = new Date(ms);
     return (d.getUTCHours() < 10 ? '0' : '') + d.getUTCHours() + ':' + (d.getUTCMinutes() < 10 ? '0' : '') + d.getUTCMinutes();
@@ -2677,6 +2995,7 @@
     cityFilter = '';
     viewMode = 'timeline'; // revient à la vue par défaut pour réafficher la page d'import vide
     weekViewStart = null;
+    monthViewStart = null; yearViewYear = null; extraRange = null; calExtra = null;
     clearPersistedFiles();
     updateHeaderAndTitle();
     render();
@@ -3093,30 +3412,35 @@
   document.getElementById('fitViewBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
     zoomLevel = 1;
+    extraRange = null;
     render();
     viewportEl.scrollLeft = 0;
     viewportEl.scrollTop = 0;
   });
 
+  document.getElementById('viewSelect').addEventListener('change', function(ev){
+    var mode = ev.target.value;
+    if(mode === viewMode) return;
+    viewMode = mode;
+    var t0 = new Date(todayRawMidnight());
+    if(mode === 'week') weekViewStart = mondayOfUTC(todayRawMidnight());
+    if(mode === 'month') monthViewStart = Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), 1);
+    if(mode === 'year') yearViewYear = t0.getUTCFullYear();
+    render();
+    if(mode === 'calendar') scrollCalendarToToday();
+  });
+
   document.getElementById('todayBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
+    if(viewMode === 'month'){ var t1 = new Date(todayRawMidnight()); monthViewStart = Date.UTC(t1.getUTCFullYear(), t1.getUTCMonth(), 1); render(); return; }
+    if(viewMode === 'year'){ yearViewYear = new Date(todayRawMidnight()).getUTCFullYear(); render(); return; }
     if(viewMode === 'calendar'){ scrollCalendarToToday(); return; }
     if(viewMode === 'week'){
       weekViewStart = mondayOfUTC(todayRawMidnight());
       render();
       return;
     }
-    // timeline : centre la vue sur l'instant présent (ou l'extrémité la plus proche)
-    var model = computeTimeModel();
-    var t = Math.min(Math.max(nowRaw(), model.minStart), model.maxEnd);
-    var frac = model.posOf(t);
-    if(getOrientation() === 'horizontal'){
-      viewportEl.scrollLeft = frac * timelineEl.offsetWidth - viewportEl.clientWidth / 2;
-    } else {
-      viewportEl.scrollTop = frac * timelineEl.offsetHeight - viewportEl.clientHeight / 2;
-    }
-    updateRangeInputs();
-    updateEventLabels();
+    centerTimelineOnToday();
   });
 
   document.getElementById('viewModeBtn').addEventListener('click', function(ev){
@@ -3136,10 +3460,65 @@
     render();
   });
 
+  // Place le jour courant au centre de la fenêtre. Si le jour courant est hors de la
+  // plage des événements, la plage affichée est étendue pour que le centrage soit possible.
   function scrollCalendarToToday(){
     var todayMidnight = todayRawMidnight();
+    // assez de semaines (vides) de part et d'autre pour pouvoir centrer, même sur un grand écran
+    var margin = (Math.ceil(viewportEl.clientHeight / 2 / CAL_EMPTY_H) + 3) * 7 * 86400000;
+    if(calendarWeeks.length){
+      var firstW = calendarWeeks[0].weekStart, lastW = calendarWeeks[calendarWeeks.length - 1].weekEnd;
+      if(todayMidnight - margin < firstW || todayMidnight + margin > lastW){
+        calExtra = {
+          start: Math.min(calExtra ? calExtra.start : Infinity, todayMidnight - margin),
+          end: Math.max(calExtra ? calExtra.end : -Infinity, todayMidnight + margin)
+        };
+        render();
+      }
+    }
     var wk = calendarWeeks.find(function(w){ return w.weekEnd > todayMidnight; }) || calendarWeeks[calendarWeeks.length-1];
-    if(wk) viewportEl.scrollTop = Math.max(0, wk.top - 40);
+    if(wk) viewportEl.scrollTop = Math.max(0, wk.top + wk.height / 2 - viewportEl.clientHeight / 2);
+  }
+
+  // Cadre la timeline sur [startT, endT] (zoom + défilement).
+  function showTimelineWindow(startT, endT){
+    var model = computeTimeModel();
+    var fracStart = model.posOf(startT);
+    var fracEnd = model.posOf(endT);
+    var denom = fracEnd - fracStart;
+    if(denom <= 0.0001) return;
+    var orientation = getOrientation();
+    var viewMain = orientation === 'horizontal' ? viewportEl.clientWidth : viewportEl.clientHeight;
+    var baseSize = Math.max(viewMain, 600);
+    zoomLevel = Math.min(2000, Math.max(0.02, (viewMain / denom) / baseSize));
+    render();
+    var newMain = orientation === 'horizontal' ? timelineEl.offsetWidth : timelineEl.offsetHeight;
+    if(orientation === 'horizontal') viewportEl.scrollLeft = fracStart * newMain;
+    else viewportEl.scrollTop = fracStart * newMain;
+    updateRangeInputs();
+    updateEventLabels();
+  }
+
+  // « Aujourd'hui » en timeline : conserve la largeur de temps visible et place l'instant
+  // présent au centre de la fenêtre, quitte à étendre la plage au-delà des événements.
+  function centerTimelineOnToday(){
+    var now = nowRaw();
+    var model = computeTimeModel();
+    var horiz = getOrientation() === 'horizontal';
+    var contMain = horiz ? timelineEl.offsetWidth : timelineEl.offsetHeight;
+    var scrollMain = horiz ? viewportEl.scrollLeft : viewportEl.scrollTop;
+    var viewMain = horiz ? viewportEl.clientWidth : viewportEl.clientHeight;
+    var clamp01 = function(x){ return Math.max(0, Math.min(1, x)); };
+    var W = contMain ? model.timeAt(clamp01((scrollMain + viewMain) / contMain)) - model.timeAt(clamp01(scrollMain / contMain)) : 0;
+    if(!(W > 0)) W = model.span;
+    var half = W / 2;
+    if(now - half < model.minStart || now + half > model.maxEnd){
+      extraRange = {
+        start: Math.min(extraRange ? extraRange.start : Infinity, now - half),
+        end: Math.max(extraRange ? extraRange.end : -Infinity, now + half)
+      };
+    }
+    showTimelineWindow(now - half, now + half);
   }
 
   // ---------- manual date-range window ----------
@@ -3163,6 +3542,7 @@
 
   function updateRangeInputs(){
     if(!allEvents.length) return;
+    if(viewMode !== 'timeline' && viewMode !== 'calendar') return;
     if(viewMode === 'calendar'){
       if(!calendarWeeks.length) return;
       var scrollTop = viewportEl.scrollTop, viewH = viewportEl.clientHeight;
@@ -3207,24 +3587,7 @@
       return;
     }
 
-    var model = computeTimeModel();
-    var fracStart = model.posOf(startT);
-    var fracEnd = model.posOf(endT);
-    var denom = fracEnd - fracStart;
-    if(denom <= 0.0001) return;
-
-    var orientation = getOrientation();
-    var viewMain = orientation === 'horizontal' ? viewportEl.clientWidth : viewportEl.clientHeight;
-    var baseSize = Math.max(viewMain, 600);
-    var neededMainSize = viewMain / denom;
-    zoomLevel = Math.min(2000, Math.max(0.02, neededMainSize / baseSize));
-    render();
-
-    var newContainerMain = orientation === 'horizontal' ? timelineEl.offsetWidth : timelineEl.offsetHeight;
-    var newScroll = fracStart * newContainerMain;
-    if(orientation === 'horizontal') viewportEl.scrollLeft = newScroll;
-    else viewportEl.scrollTop = newScroll;
-    updateRangeInputs();
+    showTimelineWindow(startT, endT);
   }
 
   rangeStartEl.addEventListener('change', applyManualRange);
