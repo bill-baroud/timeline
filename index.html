@@ -431,7 +431,10 @@
   }
   .horizontal .axis{ top:0; left:0; border-bottom:1px solid var(--grid-strong); }
   .vertical .axis{ top:0; left:0; border-right:1px solid var(--grid-strong); }
+  .tick-line.noon{ background:var(--day-line); opacity:0.7; }
   .axis-tick{ position:absolute; background:var(--grid-strong); }
+  .horizontal .axis-tick.noon{ height:4px; } .vertical .axis-tick.noon{ width:4px; }
+  .axis-label.noon{ font-weight:500; opacity:0.65; font-size:10px; }
   .horizontal .axis-tick{ bottom:0; width:1px; height:7px; }
   .vertical .axis-tick{ right:0; height:1px; width:7px; }
   .axis-label{
@@ -1174,6 +1177,60 @@
     86400000, 7*86400000, 30*86400000, 90*86400000, 365*86400000, 5*365*86400000
   ];
 
+  // Repères verticaux allégés, adaptés à l'échelle : mois / semaines / jours / jours et nuits.
+  function axisPlan(minStart, maxEnd, mainSize, span, horizontal){
+    var pxPerDay = mainSize * 86400000 / span;
+    var lab = function(chars){ return horizontal ? chars * 7.4 + (chars > 3 ? 16 : 8) : 22; };
+    var pad2 = function(n){ return (n < 10 ? '0' : '') + n; };
+    var ticks = [];
+    var tier = pxPerDay < 4 ? 'month' : pxPerDay < 26 ? 'week' : pxPerDay < 220 ? 'day' : 'daynight';
+    var d0 = new Date(minStart);
+    var dayStart = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
+    if(tier === 'month'){
+      var pxPerMonth = pxPerDay * 30.4;
+      var steps = [1, 3, 6, 12, 24, 60], step = 60;
+      for(var si = 0; si < steps.length; si++){ if(pxPerMonth * steps[si] >= lab(step >= 12 ? 4 : 10)){ step = steps[si]; break; } }
+      var guard = 0;
+      var cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
+      while(cur <= maxEnd && guard++ < 4000){
+        var cd = new Date(cur);
+        if(cur >= minStart && (cd.getUTCFullYear() * 12 + cd.getUTCMonth()) % step === 0){
+          ticks.push({ t: cur, label: step >= 12 ? String(cd.getUTCFullYear()) : cd.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' }) });
+        }
+        cur = Date.UTC(cd.getUTCFullYear(), cd.getUTCMonth() + 1, 1);
+      }
+    } else if(tier === 'week'){
+      var k = Math.max(1, Math.ceil(lab(5) / (pxPerDay * 7)));
+      var wcur = mondayOfUTC(dayStart), n = 0, g2 = 0;
+      while(wcur <= maxEnd && g2++ < 4000){
+        if(wcur >= minStart){
+          var wd = new Date(wcur);
+          ticks.push({ t: wcur, label: (n % k === 0) ? pad2(wd.getUTCDate()) + '/' + pad2(wd.getUTCMonth() + 1) : '' });
+          n++;
+        }
+        wcur += 7 * 86400000;
+      }
+    } else {
+      var fmt = pxPerDay >= lab(10) ? 'full' : pxPerDay >= lab(5) ? 'short' : 'num';
+      var kd = fmt === 'num' ? Math.max(1, Math.ceil(lab(2) / pxPerDay)) : 1;
+      var g3 = 0, nd = 0;
+      for(var t = dayStart; t <= maxEnd && g3++ < 6000; t += 86400000){
+        var dd = new Date(t);
+        if(t >= minStart){
+          var text = fmt === 'full' ? pad2(dd.getUTCDate()) + '/' + pad2(dd.getUTCMonth() + 1) + '/' + dd.getUTCFullYear()
+                   : fmt === 'short' ? pad2(dd.getUTCDate()) + '/' + pad2(dd.getUTCMonth() + 1)
+                   : String(dd.getUTCDate());
+          ticks.push({ t: t, label: (nd % kd === 0 || dd.getUTCDate() === 1) ? text : '' });
+          nd++;
+        }
+        if(tier === 'daynight' && t + 43200000 >= minStart && t + 43200000 <= maxEnd){
+          ticks.push({ t: t + 43200000, label: '12:00', noon: true });
+        }
+      }
+    }
+    return { ticks: ticks, tier: tier, pxPerDay: pxPerDay };
+  }
+
   function chooseTick(totalMs, targetCount){
     var raw = totalMs / targetCount;
     for(var i=0;i<TICKS_MS.length;i++){
@@ -1600,6 +1657,7 @@
     else renderTimelineView();
     updateQuickControls();
     if(viewMode === 'timeline') updateEventLabels();
+    updateDateControls();
   }
 
   // Visibilité des boutons selon la vue : "Aujourd'hui" partout, zoom et
@@ -1608,7 +1666,6 @@
     var has = allEvents.length > 0;
     var tl = has && viewMode === 'timeline';
     document.getElementById('todayBtn').style.display = has ? 'flex' : 'none';
-    syncPeriodSelects(has);
     document.getElementById('zoomInBtn').style.display = tl ? 'flex' : 'none';
     document.getElementById('zoomOutBtn').style.display = tl ? 'flex' : 'none';
     document.getElementById('fitViewBtn').style.display = tl ? 'flex' : 'none';
@@ -1736,8 +1793,8 @@
     }
 
     // grid ticks first (attached to container, spanning full cross size later)
-    var tickMs = chooseTick(span, orientation === 'horizontal' ? Math.max(4, mainSize/140) : Math.max(4, mainSize/90));
-    var ticks = generateTicks(minStart, maxEnd, tickMs);
+    var plan = axisPlan(minStart, maxEnd, mainSize, span, orientation === 'horizontal');
+    var ticks = plan.ticks;
 
     var totalCross = 0;
     var laneEls = [];
@@ -1751,22 +1808,21 @@
       axis.style.width = AXIS_SIZE + 'px';
       axis.style.height = mainSize + 'px';
     }
-    ticks.forEach(function(tms){
-      var pos = posOf(tms);
+    ticks.forEach(function(tk){
+      var pos = posOf(tk.t);
       var tick = document.createElement('div');
-      tick.className = 'axis-tick';
-      var label = document.createElement('div');
-      label.className = 'axis-label';
-      label.textContent = tickLabelFor(tms, tickMs, new Date(tms));
-      if(orientation === 'horizontal'){
-        tick.style.left = (pos*100) + '%';
-        label.style.left = (pos*100) + '%';
-      } else {
-        tick.style.top = (pos*100) + '%';
-        label.style.top = (pos*100) + '%';
-      }
+      tick.className = 'axis-tick' + (tk.noon ? ' noon' : '');
+      if(orientation === 'horizontal') tick.style.left = (pos*100) + '%';
+      else tick.style.top = (pos*100) + '%';
       axis.appendChild(tick);
-      axis.appendChild(label);
+      if(tk.label){
+        var label = document.createElement('div');
+        label.className = 'axis-label' + (tk.noon ? ' noon' : '');
+        label.textContent = tk.label;
+        if(orientation === 'horizontal') label.style.left = (pos*100) + '%';
+        else label.style.top = (pos*100) + '%';
+        axis.appendChild(label);
+      }
     });
     container.appendChild(axis);
 
@@ -1844,7 +1900,7 @@
     });
 
     // weekend (Sat/Sun) tint, behind the grid lines
-    weekendIntervals(minStart, maxEnd).forEach(function(iv){
+    (plan.pxPerDay >= 6 ? weekendIntervals(minStart, maxEnd) : []).forEach(function(iv){
       var posStart = posOf(iv[0]);
       var posEnd = posOf(iv[1]);
       var band = document.createElement('div');
@@ -1864,10 +1920,10 @@
     });
 
     // faint grid lines through the lanes area (labels live in the sticky axis above/left)
-    ticks.forEach(function(tms){
-      var pos = posOf(tms);
+    ticks.forEach(function(tk){
+      var pos = posOf(tk.t);
       var line = document.createElement('div');
-      line.className = 'tick-line';
+      line.className = 'tick-line' + (tk.noon ? ' noon' : '');
       if(orientation === 'horizontal'){
         line.style.left = (pos*100) + '%';
         line.style.top = AXIS_SIZE + 'px';
@@ -1879,26 +1935,6 @@
       }
       container.appendChild(line);
     });
-
-    // day boundaries (local midnight), only when zoomed in enough to be legible
-    var pxPerHalfDay = mainSize * (43200000 / span);
-    if(pxPerHalfDay >= 3){
-      dayBoundaries(minStart, maxEnd).forEach(function(tms){
-        var pos = posOf(tms);
-        var dline = document.createElement('div');
-        dline.className = 'day-line';
-        if(orientation === 'horizontal'){
-          dline.style.left = (pos*100) + '%';
-          dline.style.top = AXIS_SIZE + 'px';
-          dline.style.height = totalCross + 'px';
-        } else {
-          dline.style.top = (pos*100) + '%';
-          dline.style.left = AXIS_SIZE + 'px';
-          dline.style.width = totalCross + 'px';
-        }
-        container.appendChild(dline);
-      });
-    }
 
     // now line
     var now = nowRaw();
@@ -2170,7 +2206,7 @@
     document.getElementById('compactNightsBtn').style.display = 'none';
     document.getElementById('zoomInBtn').style.display = 'none';
     document.getElementById('zoomOutBtn').style.display = 'none';
-    document.getElementById('rangeControls').style.display = 'none';
+    document.getElementById('rangeControls').style.display = 'flex';
     document.getElementById('cityFilterWrap').style.display = 'flex';
     updateViewToggleLabels();
 
@@ -2188,6 +2224,7 @@
     prevBtn.addEventListener('click', function(ev){
       ev.stopPropagation();
       weekViewStart -= 7*86400000;
+      releaseDateLock();
       render();
     });
     var rangeLabel = document.createElement('span');
@@ -2202,6 +2239,7 @@
     nextBtn.addEventListener('click', function(ev){
       ev.stopPropagation();
       weekViewStart += 7*86400000;
+      releaseDateLock();
       render();
     });
     nav.appendChild(prevBtn);
@@ -2696,6 +2734,7 @@
     weekViewStart = null;
     extraRange = null; calExtra = null;
     periodFocus = { year: '', month: '' };
+    dateLock = null;
     clearPersistedFiles();
     updateHeaderAndTitle();
     render();
@@ -3067,6 +3106,7 @@
 
   function applyZoom(factor, clientX, clientY){
     if(!allEvents.length || viewMode === 'calendar' || viewMode === 'week') return;
+    releaseDateLock();
     var orientation = getOrientation();
     var rect = viewportEl.getBoundingClientRect();
     var cx = clientX !== undefined ? clientX : (rect.left + rect.width/2);
@@ -3102,17 +3142,20 @@
   document.getElementById('compactNightsBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
     compactNights = !compactNights;
+    releaseDateLock();
     render();
   });
   document.getElementById('compactDaysBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
     compactEmptyDays = !compactEmptyDays;
+    releaseDateLock();
     render();
   });
   document.getElementById('fitViewBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
     zoomLevel = 1;
     extraRange = null;
+    releaseDateLock();
     render();
     viewportEl.scrollLeft = 0;
     viewportEl.scrollTop = 0;
@@ -3129,23 +3172,69 @@
     return Object.keys(set).map(Number).sort(function(a, b){ return a - b; });
   }
 
-  // En semaine / mois / année, la période affichée suit la navigation de la vue
-  function derivePeriodFromView(){
-    if(viewMode === 'week' && weekViewStart != null){
-      var w = new Date(weekViewStart + 3 * 86400000); // le jeudi décide du mois de la semaine
-      periodFocus = { year: w.getUTCFullYear(), month: w.getUTCMonth() };
-    }
-  }
-
   function capFirst(t){ return t.charAt(0).toUpperCase() + t.slice(1); }
 
-  function syncPeriodSelects(has){
+  // ---------- gestion unifiée des contrôles de date ----------
+  // Une seule source de vérité : la fenêtre de dates affichée (dateLock si l'utilisateur
+  // vient de choisir une période / des dates, sinon ce que la vue montre réellement).
+  // Sélecteurs mois/année et champs de dates en sont tous le reflet : le dernier clic gagne.
+  var dateLock = null; // {start, end, inputEnd}
+  function releaseDateLock(){ dateLock = null; }
+
+  function viewWindow(){
+    if(viewMode === 'week'){
+      if(weekViewStart == null) weekViewStart = mondayOfUTC(todayRawMidnight());
+      return { start: weekViewStart, end: weekViewStart + 7 * 86400000, inputEnd: weekViewStart + 7 * 86400000 - 60000 };
+    }
+    if(viewMode === 'calendar'){
+      if(!calendarWeeks.length) return null;
+      var scrollTop = viewportEl.scrollTop, viewH = viewportEl.clientHeight;
+      var topWeek = calendarWeeks[0], bottomWeek = calendarWeeks[calendarWeeks.length - 1];
+      for(var i = 0; i < calendarWeeks.length; i++){
+        if(calendarWeeks[i].top + calendarWeeks[i].height > scrollTop){ topWeek = calendarWeeks[i]; break; }
+      }
+      for(var j = calendarWeeks.length - 1; j >= 0; j--){
+        if(calendarWeeks[j].top < scrollTop + viewH){ bottomWeek = calendarWeeks[j]; break; }
+      }
+      return { start: topWeek.weekStart, end: bottomWeek.weekEnd, inputEnd: bottomWeek.weekEnd - 60000 };
+    }
+    var model = computeTimeModel();
+    var orientation = getOrientation();
+    var scrollMain = orientation === 'horizontal' ? viewportEl.scrollLeft : viewportEl.scrollTop;
+    var viewMain = orientation === 'horizontal' ? viewportEl.clientWidth : viewportEl.clientHeight;
+    var containerMain = orientation === 'horizontal' ? timelineEl.offsetWidth : timelineEl.offsetHeight;
+    if(!containerMain) return null;
+    var f0 = Math.max(0, Math.min(1, scrollMain / containerMain));
+    var f1 = Math.max(0, Math.min(1, (scrollMain + viewMain) / containerMain));
+    var a = model.timeAt(f0), b = model.timeAt(f1);
+    return { start: a, end: b, inputEnd: b };
+  }
+  function currentWindow(){ return dateLock || viewWindow(); }
+
+  // fenêtre -> (année, mois) : un mois si elle tient dans un mois (à quelques pixels près), sinon une année, sinon rien
+  function periodFromWindow(w){
+    if(viewMode === 'week'){
+      var th = new Date(w.start + 3 * 86400000); // le jeudi décide du mois d'une semaine
+      return { year: th.getUTCFullYear(), month: th.getUTCMonth() };
+    }
+    if(viewMode === 'calendar' && !dateLock){
+      // le calendrier montre une longue pile de semaines : le mois du milieu de l'écran fait foi
+      var mid = new Date((w.start + w.end) / 2);
+      return { year: mid.getUTCFullYear(), month: mid.getUTCMonth() };
+    }
+    var tol = Math.min((w.end - w.start) * 0.01, 86400000);
+    var s = w.start + tol, e = Math.max(w.end - tol, s);
+    var ds = new Date(s), de = new Date(e);
+    if(ds.getUTCFullYear() !== de.getUTCFullYear()) return { year: '', month: '' };
+    if(ds.getUTCMonth() !== de.getUTCMonth()) return { year: ds.getUTCFullYear(), month: '' };
+    return { year: ds.getUTCFullYear(), month: ds.getUTCMonth() };
+  }
+
+  function syncPeriodSelects(){
     var ms = document.getElementById('monthSelect'), ys = document.getElementById('yearSelect');
-    if(!has){ ms.style.display = 'none'; ys.style.display = 'none'; return; }
-    derivePeriodFromView();
     var years = eventYears();
     if(periodFocus.year !== '' && years.indexOf(periodFocus.year) === -1){ years.push(periodFocus.year); years.sort(function(a, b){ return a - b; }); }
-    // « Toutes / Tous » n'a de sens qu'en chronologie et en calendrier ; ailleurs la vue impose une période
+    // « Toutes / Tous » n'a de sens qu'en chronologie et en calendrier ; en semaine la vue impose une période
     var free = viewMode !== 'week';
     ys.innerHTML = (free ? '<option value="">Toutes les années</option>' : '') + years.map(function(y){ return '<option value="' + y + '">' + y + '</option>'; }).join('');
     ys.value = periodFocus.year === '' ? '' : String(periodFocus.year);
@@ -3155,57 +3244,104 @@
     ms.style.display = ''; ys.style.display = '';
   }
 
-  function periodBounds(){
-    var y = periodFocus.year, m = periodFocus.month;
-    if(y === '') return null;
-    return m === '' ? { start: Date.UTC(y, 0, 1), end: Date.UTC(y + 1, 0, 1) }
-                    : { start: Date.UTC(y, m, 1), end: Date.UTC(y, m + 1, 1) };
+  // Recale champs de dates + sélecteurs sur la fenêtre courante.
+  // force : écrase aussi un champ en cours de saisie (annulation d'une saisie invalide)
+  function updateDateControls(force){
+    var ms = document.getElementById('monthSelect'), ys = document.getElementById('yearSelect');
+    if(!allEvents.length){ ms.style.display = 'none'; ys.style.display = 'none'; return; }
+    var w = currentWindow();
+    if(!w) return;
+    if(force || document.activeElement !== rangeStartEl) rangeStartEl.value = msToInputValue(w.start);
+    if(force || document.activeElement !== rangeEndEl) rangeEndEl.value = msToInputValue(w.inputEnd != null ? w.inputEnd : w.end);
+    periodFocus = periodFromWindow(w);
+    syncPeriodSelects();
   }
+  function updateRangeInputs(){ updateDateControls(); }
 
-  // Applique la période choisie à l'affichage courant
-  function applyPeriodFocus(){
-    var b = periodBounds();
-    if(!b) return;
+  // Amène la vue courante sur [start, end) et verrouille cette fenêtre (elle prime jusqu'à
+  // la prochaine action de l'utilisateur sur la vue : défilement, zoom, navigation…).
+  function applyWindow(start, end, inputEnd, firstWeekOnly){
+    dateLock = { start: start, end: end, inputEnd: inputEnd };
     if(viewMode === 'timeline'){
       extraRange = {
-        start: Math.min(extraRange ? extraRange.start : Infinity, b.start),
-        end: Math.max(extraRange ? extraRange.end : -Infinity, b.end)
+        start: Math.min(extraRange ? extraRange.start : Infinity, start),
+        end: Math.max(extraRange ? extraRange.end : -Infinity, end)
       };
-      showTimelineWindow(b.start, b.end);
+      showTimelineWindow(start, end);
     } else if(viewMode === 'calendar'){
       var first = calendarWeeks.length ? calendarWeeks[0].weekStart : Infinity;
       var last = calendarWeeks.length ? calendarWeeks[calendarWeeks.length - 1].weekEnd : -Infinity;
-      if(b.start < first || b.end > last){
+      if(start < first || end > last){
         calExtra = {
-          start: Math.min(calExtra ? calExtra.start : Infinity, b.start),
-          end: Math.max(calExtra ? calExtra.end : -Infinity, b.end)
+          start: Math.min(calExtra ? calExtra.start : Infinity, start),
+          end: Math.max(calExtra ? calExtra.end : -Infinity, end)
         };
         render();
       }
-      var wk = calendarWeeks.find(function(w){ return w.weekEnd > b.start; });
+      var wk = calendarWeeks.find(function(w){ return w.weekEnd > start; }) || calendarWeeks[0];
       if(wk) viewportEl.scrollTop = Math.max(0, wk.top - 2);
+      updateDateControls();
     } else if(viewMode === 'week'){
-      // première semaine qui commence dans la période (lundi sur ou après le 1er)
-      var ws = mondayOfUTC(b.start);
-      if(ws < b.start) ws += 7 * 86400000;
+      var ws = mondayOfUTC(start);
+      if(firstWeekOnly && ws < start) ws += 7 * 86400000; // première semaine qui commence dans la période
+      weekViewStart = ws;
+      dateLock = null; // la semaine affichée est elle-même la fenêtre
+      render();
+    }
+  }
+
+  function applyPeriodSelection(year, month){
+    var b = month === '' ? { start: Date.UTC(year, 0, 1), end: Date.UTC(year + 1, 0, 1) }
+                         : { start: Date.UTC(year, month, 1), end: Date.UTC(year, month + 1, 1) };
+    applyWindow(b.start, b.end, b.end - 60000, true);
+  }
+
+  document.getElementById('yearSelect').addEventListener('change', function(ev){
+    var v = ev.target.value;
+    if(v === ''){ releaseDateLock(); updateDateControls(true); return; }
+    var month = periodFocus.month;
+    applyPeriodSelection(Number(v), month);
+  });
+  document.getElementById('monthSelect').addEventListener('change', function(ev){
+    if(periodFocus.year === '') return;
+    var v = ev.target.value;
+    applyPeriodSelection(periodFocus.year, v === '' ? '' : Number(v));
+  });
+
+  // Passage d'une vue à l'autre en gardant la période affichée
+  function switchView(mode){
+    if(mode === viewMode) return;
+    var w = currentWindow();
+    var wasLocked = !!dateLock;
+    var center = w ? (w.start + w.end) / 2 : todayRawMidnight();
+    viewMode = mode;
+    dateLock = null;
+    if(!w){ render(); return; }
+    if(mode === 'timeline'){
+      render();
+      applyWindow(w.start, w.end, w.inputEnd);
+    } else if(mode === 'calendar'){
+      render();
+      if(wasLocked) applyWindow(w.start, w.end, w.inputEnd);
+      else {
+        var first = calendarWeeks.length ? calendarWeeks[0].weekStart : Infinity;
+        var wk = calendarWeeks.find(function(x){ return x.weekEnd > w.start; }) || calendarWeeks[0];
+        if(wk) viewportEl.scrollTop = Math.max(0, wk.top);
+        updateDateControls();
+      }
+    } else {
+      var todayMid = todayRawMidnight();
+      var target = wasLocked ? w.start : ((todayMid >= w.start && todayMid < w.end) ? todayMid : center);
+      var ws = mondayOfUTC(target);
+      if(wasLocked && ws < w.start) ws += 7 * 86400000;
       weekViewStart = ws;
       render();
     }
   }
 
-  document.getElementById('yearSelect').addEventListener('change', function(ev){
-    var v = ev.target.value;
-    periodFocus = { year: v === '' ? '' : Number(v), month: v === '' ? '' : periodFocus.month };
-    if(v === '') syncPeriodSelects(true); else applyPeriodFocus();
-  });
-  document.getElementById('monthSelect').addEventListener('change', function(ev){
-    var v = ev.target.value;
-    periodFocus.month = v === '' ? '' : Number(v);
-    applyPeriodFocus();
-  });
-
   document.getElementById('todayBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
+    releaseDateLock();
     if(viewMode === 'calendar'){ scrollCalendarToToday(); return; }
     if(viewMode === 'week'){
       weekViewStart = mondayOfUTC(todayRawMidnight());
@@ -3213,23 +3349,17 @@
       return;
     }
     centerTimelineOnToday();
+    updateDateControls();
   });
 
   document.getElementById('viewModeBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
-    viewMode = viewMode === 'calendar' ? 'timeline' : 'calendar';
-    render();
-    if(viewMode === 'calendar') scrollCalendarToToday();
+    switchView(viewMode === 'calendar' ? 'timeline' : 'calendar');
   });
 
   document.getElementById('weekViewBtn').addEventListener('click', function(ev){
     ev.stopPropagation();
-    viewMode = viewMode === 'week' ? 'timeline' : 'week';
-    if(viewMode === 'week'){
-      var todayMid = todayRawMidnight();
-      weekViewStart = mondayOfUTC(todayMid); // toujours la semaine courante à l'ouverture
-    }
-    render();
+    switchView(viewMode === 'week' ? 'timeline' : 'week');
   });
 
   // Place le jour courant au centre de la fenêtre. Si le jour courant est hors de la
@@ -3250,6 +3380,7 @@
     }
     var wk = calendarWeeks.find(function(w){ return w.weekEnd > todayMidnight; }) || calendarWeeks[calendarWeeks.length-1];
     if(wk) viewportEl.scrollTop = Math.max(0, wk.top + wk.height / 2 - viewportEl.clientHeight / 2);
+    updateDateControls();
   }
 
   // Cadre la timeline sur [startT, endT] (zoom + défilement).
@@ -3312,53 +3443,29 @@
   var rangeStartEl = document.getElementById('rangeStart');
   var rangeEndEl = document.getElementById('rangeEnd');
 
-  function updateRangeInputs(){
-    if(!allEvents.length) return;
-    if(viewMode === 'calendar'){
-      if(!calendarWeeks.length) return;
-      var scrollTop = viewportEl.scrollTop, viewH = viewportEl.clientHeight;
-      var topWeek = calendarWeeks[0], bottomWeek = calendarWeeks[calendarWeeks.length-1];
-      for(var i=0;i<calendarWeeks.length;i++){
-        var w = calendarWeeks[i];
-        if(w.top + w.height > scrollTop){ topWeek = w; break; }
-      }
-      for(var j=calendarWeeks.length-1;j>=0;j--){
-        var w2 = calendarWeeks[j];
-        if(w2.top < scrollTop + viewH){ bottomWeek = w2; break; }
-      }
-      if(document.activeElement !== rangeStartEl) rangeStartEl.value = msToInputValue(topWeek.weekStart);
-      if(document.activeElement !== rangeEndEl) rangeEndEl.value = msToInputValue(bottomWeek.weekEnd);
-      return;
-    }
-    var model = computeTimeModel();
-    var orientation = getOrientation();
-    var scrollMain = orientation === 'horizontal' ? viewportEl.scrollLeft : viewportEl.scrollTop;
-    var viewMain = orientation === 'horizontal' ? viewportEl.clientWidth : viewportEl.clientHeight;
-    var containerMain = orientation === 'horizontal' ? timelineEl.offsetWidth : timelineEl.offsetHeight;
-    if(!containerMain) return;
-    var fracStart = Math.max(0, Math.min(1, scrollMain / containerMain));
-    var fracEnd = Math.max(0, Math.min(1, (scrollMain + viewMain) / containerMain));
-    var startT = model.timeAt(fracStart);
-    var endT = model.timeAt(fracEnd);
-    if(document.activeElement !== rangeStartEl) rangeStartEl.value = msToInputValue(startT);
-    if(document.activeElement !== rangeEndEl) rangeEndEl.value = msToInputValue(endT);
-  }
-
-  function applyManualRange(){
+  function applyManualRange(ev){
     if(!allEvents.length) return;
     var startT = inputValueToMs(rangeStartEl.value);
     var endT = inputValueToMs(rangeEndEl.value);
-    if(startT === null || endT === null || endT <= startT) return;
-
-    if(viewMode === 'calendar'){
-      if(!calendarWeeks.length) return;
-      var wk = calendarWeeks.find(function(w){ return w.weekEnd > startT; }) || calendarWeeks[calendarWeeks.length-1];
-      viewportEl.scrollTop = Math.max(0, wk.top);
-      updateRangeInputs();
+    var editedStart = !ev || ev.target === rangeStartEl;
+    if(viewMode === 'week'){
+      // en semaine, la date saisie désigne la semaine qui la contient
+      var d = editedStart ? startT : (endT === null ? null : endT - 60000);
+      if(d === null){ updateDateControls(true); return; }
+      applyWindow(d, d + 1, d, false);
+      rangeStartEl.blur(); rangeEndEl.blur();
       return;
     }
-
-    showTimelineWindow(startT, endT);
+    if(startT === null || endT === null){ updateDateControls(true); return; }
+    if(endT <= startT){
+      // date incohérente : on garde l'autre borne et on conserve la durée affichée jusque-là
+      var cw = currentWindow();
+      var len = cw ? Math.max(cw.end - cw.start, 3600000) : 86400000;
+      if(editedStart) endT = startT + len; else startT = endT - len;
+    }
+    // la saisie manuelle prime : fenêtre exacte, sélecteurs recalés dessus
+    applyWindow(startT, endT, endT);
+    rangeStartEl.blur(); rangeEndEl.blur();
   }
 
   rangeStartEl.addEventListener('change', applyManualRange);
@@ -3369,6 +3476,15 @@
     if(viewMode !== 'timeline' || labelRaf) return;
     labelRaf = requestAnimationFrame(function(){ labelRaf = 0; updateEventLabels(); });
   }, { passive: true });
+
+  // toute interaction directe de l'utilisateur avec la vue (molette, glisser, doigt) reprend la main
+  ['wheel', 'pointerdown', 'touchstart'].forEach(function(evt){
+    viewportEl.addEventListener(evt, releaseDateLock, { capture: true, passive: true });
+  });
+  document.addEventListener('keydown', function(ev){
+    var tag = ev.target && ev.target.tagName;
+    if(tag !== 'INPUT' && tag !== 'SELECT' && /^(Arrow|Page|Home|End| )/.test(ev.key)) releaseDateLock();
+  }, true);
 
   var scrollUpdateTimer;
   viewportEl.addEventListener('scroll', function(){
